@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+dist/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+.DS_Store
+__pycache__/
+.pytest_cache/
+.venv/
+*.db

@@ -1,5 +1,33 @@
 # Kanban Project Manager
 
+## Run
+
+After the setup below, `./dev.sh` from the repo root starts both servers. To run them separately, use two terminals:
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:3000. Port 8000 is the API; a request to its root redirects to the board.
+
+```bash
+# backend
+.venv/bin/pytest
+
+# frontend
+npm test
+npx playwright test
+```
+
 ## Instructions
 
 This is a skeleton project to be the basis for your Kanban project for Week 1 of the Complete AI Coder Course. See the course resources for more.
