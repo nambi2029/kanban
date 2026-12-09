@@ -1,4 +1,8 @@
-# Kanban Project Manager
+# Kanban Studio
+
+Project management with Kanban boards: sign-in, user administration, multiple shared boards, cards with priority, due date, assignee, and comments.
+
+Sign in with username `userid` and password `password` (an admin). Change the password from the Account page.
 
 ## Run
 
@@ -17,14 +21,14 @@ npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:3000. Port 8000 is the API; a request to its root redirects to the board.
+Open http://127.0.0.1:3000. Port 8000 is the API; a request to its root redirects to the app.
 
 ```bash
 # backend
-.venv/bin/pytest
+.venv/bin/pytest --cov=app
 
 # frontend
-npm test
+npm run coverage
 npx playwright test
 ```
 

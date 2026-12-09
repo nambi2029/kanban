@@ -1,4 +1,5 @@
 fastapi
 uvicorn
-httpx
+httpx2
 pytest
+pytest-cov

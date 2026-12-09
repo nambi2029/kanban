@@ -13,5 +13,10 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     include: ["**/*.test.ts", "**/*.test.tsx"],
+    exclude: ["node_modules/**", "e2e/**"],
+    coverage: {
+      include: ["lib/**", "components/**"],
+      exclude: ["**/*.test.*"],
+    },
   },
 });

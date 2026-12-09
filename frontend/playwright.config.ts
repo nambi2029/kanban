@@ -6,7 +6,9 @@ const e2eDb = path.join(backendDir, ".e2e-kanban.db");
 
 export default defineConfig({
   testDir: "e2e",
+  // Every test resets the one shared database, so tests must not overlap.
   fullyParallel: false,
+  workers: 1,
   use: {
     baseURL: "http://127.0.0.1:3000",
     viewport: { width: 1600, height: 900 },
@@ -16,7 +18,7 @@ export default defineConfig({
     {
       command: `${path.join(backendDir, ".venv/bin/python")} -m uvicorn app.main:app --host 127.0.0.1 --port 8000`,
       cwd: backendDir,
-      url: "http://127.0.0.1:8000/api/board",
+      url: "http://127.0.0.1:8000/docs",
       reuseExistingServer: false,
       env: {
         ...process.env,

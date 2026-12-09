@@ -8,8 +8,8 @@ const geistSans = Geist({
 });
 
 export const metadata: Metadata = {
-  title: "Product board",
-  description: "A single kanban board for moving work across five columns.",
+  title: "Kanban Studio",
+  description: "Project management with kanban boards, shared with your team.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

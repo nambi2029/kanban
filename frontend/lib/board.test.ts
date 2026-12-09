@@ -1,149 +1,163 @@
 import { describe, expect, it } from "vitest";
-import { addCard, deleteCard, moveCard, placeCard, renameColumn, type Board, type Card } from "./board";
+import { card, seedBoard } from "@/test/utils";
+import {
+  deleteCard,
+  dueState,
+  filterBoard,
+  formatDue,
+  initials,
+  isFiltering,
+  matchesFilter,
+  moveCard,
+  NO_FILTER,
+  placeCard,
+  renameColumn,
+  today,
+  updateCard,
+  type Board,
+} from "./board";
 
-function card(id: string, title: string): Card {
-  return { id, title, details: `${title} details` };
-}
+const board: Board = {
+  ...seedBoard(),
+  columns: [
+    { id: "a", name: "A", cards: [card("1"), card("2"), card("3")] },
+    { id: "b", name: "B", cards: [card("4")] },
+    { id: "c", name: "C", cards: [] },
+  ],
+};
 
-function sample(): Board {
-  return {
-    columns: [
-      { id: "backlog", name: "Backlog", cards: [card("a", "Alpha"), card("b", "Beta"), card("c", "Gamma")] },
-      { id: "ready", name: "Ready", cards: [card("d", "Delta")] },
-      { id: "progress", name: "In Progress", cards: [] },
-      { id: "review", name: "Review", cards: [card("e", "Epsilon")] },
-      { id: "done", name: "Done", cards: [] },
-    ],
-  };
+function ids(next: Board) {
+  return Object.fromEntries(next.columns.map((column) => [column.id, column.cards.map((item) => item.id)]));
 }
 
 describe("renameColumn", () => {
-  it("renames only the targeted column", () => {
-    const board = sample();
-    const next = renameColumn(board, "ready", "Queued");
-
-    expect(next.columns.map((column) => column.name)).toEqual([
-      "Backlog",
-      "Queued",
-      "In Progress",
-      "Review",
-      "Done",
-    ]);
-    expect(next.columns).toHaveLength(5);
-    expect(board.columns[1].name).toBe("Ready");
-    expect(next.columns[0]).toBe(board.columns[0]);
+  it("renames only the target column and trims", () => {
+    const next = renameColumn(board, "b", "  Doing ");
+    expect(next.columns.map((column) => column.name)).toEqual(["A", "Doing", "C"]);
+    expect(next.name).toBe(board.name);
   });
 
-  it("ignores a blank name", () => {
-    const board = sample();
-    expect(renameColumn(board, "ready", "   ")).toBe(board);
-  });
-});
-
-describe("addCard", () => {
-  it("appends a card to the chosen column", () => {
-    const board = sample();
-    const nextCard = card("f", "Zeta");
-    const next = addCard(board, "done", nextCard);
-
-    expect(next.columns[4].cards).toEqual([nextCard]);
-    expect(next.columns).toHaveLength(5);
-    expect(board.columns[4].cards).toEqual([]);
-    expect(next.columns[0]).toBe(board.columns[0]);
+  it("ignores blank, unchanged, and unknown columns", () => {
+    expect(renameColumn(board, "b", "   ")).toBe(board);
+    expect(renameColumn(board, "b", "B")).toBe(board);
+    expect(renameColumn(board, "zzz", "X")).toBe(board);
   });
 });
 
 describe("deleteCard", () => {
-  it("removes the card and leaves the other columns unchanged", () => {
-    const board = sample();
-    const next = deleteCard(board, "a");
+  it("removes the card wherever it is", () => {
+    expect(ids(deleteCard(board, "2"))).toEqual({ a: ["1", "3"], b: ["4"], c: [] });
+  });
+});
 
-    expect(next.columns[0].cards.map((item) => item.id)).toEqual(["b", "c"]);
-    expect(next.columns).toHaveLength(5);
-    expect(next.columns.slice(1)).toEqual(board.columns.slice(1));
+describe("updateCard", () => {
+  it("merges changes into the card", () => {
+    const next = updateCard(board, "4", { title: "Four", priority: "urgent", due_date: "2027-01-01" });
+    expect(next.columns[1].cards[0]).toMatchObject({ id: "4", title: "Four", priority: "urgent", due_date: "2027-01-01" });
+    expect(board.columns[1].cards[0].title).toBe("4");
   });
 });
 
 describe("moveCard", () => {
-  it("reorders a card within its column", () => {
-    const board = sample();
-
-    expect(moveCard(board, "a", "backlog", 2).columns[0].cards.map((item) => item.id)).toEqual([
-      "b",
-      "c",
-      "a",
-    ]);
-    expect(moveCard(board, "c", "backlog", 0).columns[0].cards.map((item) => item.id)).toEqual([
-      "c",
-      "a",
-      "b",
-    ]);
+  it("moves across columns at an index", () => {
+    expect(ids(moveCard(board, "1", "b", 0))).toEqual({ a: ["2", "3"], b: ["1", "4"], c: [] });
   });
 
-  it("moves a card into another column", () => {
-    const board = sample();
-    const next = moveCard(board, "a", "progress", 0);
-
-    expect(next.columns[0].cards.map((item) => item.id)).toEqual(["b", "c"]);
-    expect(next.columns[2].cards.map((item) => item.id)).toEqual(["a"]);
-    expect(next.columns).toHaveLength(5);
-    expect(next.columns[1]).toEqual(board.columns[1]);
-    expect(next.columns[3]).toEqual(board.columns[3]);
-    expect(next.columns[4]).toEqual(board.columns[4]);
+  it("reorders within a column", () => {
+    expect(ids(moveCard(board, "1", "a", 2))).toEqual({ a: ["2", "3", "1"], b: ["4"], c: [] });
   });
 
-  it("clamps an out-of-range index to the end", () => {
-    const next = moveCard(sample(), "a", "ready", 99);
-    expect(next.columns[1].cards.map((item) => item.id)).toEqual(["d", "a"]);
+  it("clamps the index", () => {
+    expect(ids(moveCard(board, "1", "c", 99))).toEqual({ a: ["2", "3"], b: ["4"], c: ["1"] });
+    expect(ids(moveCard(board, "3", "b", -5))).toEqual({ a: ["1", "2"], b: ["3", "4"], c: [] });
   });
 
-  it("returns the same board for unknown ids", () => {
-    const board = sample();
-    expect(moveCard(board, "missing", "ready", 0)).toBe(board);
-    expect(moveCard(board, "a", "missing", 0)).toBe(board);
+  it("returns the board for unknown ids", () => {
+    expect(moveCard(board, "nope", "b", 0)).toBe(board);
+    expect(moveCard(board, "1", "nope", 0)).toBe(board);
   });
 });
 
 describe("placeCard", () => {
-  const ids = (board: Board, column: number) => board.columns[column].cards.map((item) => item.id);
-
-  it("takes the slot of the card it is over within the same column", () => {
-    const down = placeCard(sample(), "a", "b", false);
-    expect(down?.toIndex).toBe(1);
-    expect(ids(down!.board, 0)).toEqual(["b", "a", "c"]);
-
-    const up = placeCard(sample(), "c", "a", true);
-    expect(up?.toIndex).toBe(0);
-    expect(ids(up!.board, 0)).toEqual(["c", "a", "b"]);
+  it("takes the slot of the card it is over within a column", () => {
+    const placed = placeCard(board, "1", "3", false);
+    expect(placed).toMatchObject({ toColumnId: "a", toIndex: 2 });
+    expect(ids(placed!.board).a).toEqual(["2", "3", "1"]);
   });
 
-  it("moves to the end when dropped on its own column", () => {
-    const placed = placeCard(sample(), "a", "backlog", false);
-    expect(placed).toMatchObject({ toColumnId: "backlog", toIndex: 2 });
-    expect(ids(placed!.board, 0)).toEqual(["b", "c", "a"]);
+  it("goes before or after a card in another column", () => {
+    expect(placeCard(board, "1", "4", false)).toMatchObject({ toColumnId: "b", toIndex: 0 });
+    expect(placeCard(board, "1", "4", true)).toMatchObject({ toColumnId: "b", toIndex: 1 });
   });
 
-  it("does nothing when the card would not move", () => {
-    expect(placeCard(sample(), "c", "backlog", false)).toBeNull();
-    expect(placeCard(sample(), "a", "a", false)).toBeNull();
-    expect(placeCard(sample(), "missing", "ready", false)).toBeNull();
-    expect(placeCard(sample(), "a", "missing", false)).toBeNull();
+  it("appends when dropped on a column", () => {
+    expect(placeCard(board, "1", "c", false)).toMatchObject({ toColumnId: "c", toIndex: 0 });
+    expect(placeCard(board, "1", "a", false)).toMatchObject({ toColumnId: "a", toIndex: 2 });
   });
 
-  it("goes before or after a card in another column depending on the drop position", () => {
-    const before = placeCard(sample(), "a", "d", false);
-    expect(before).toMatchObject({ toColumnId: "ready", toIndex: 0 });
-    expect(ids(before!.board, 1)).toEqual(["a", "d"]);
+  it("returns null when nothing moves", () => {
+    expect(placeCard(board, "1", "1", false)).toBeNull();
+    expect(placeCard(board, "3", "a", false)).toBeNull();
+    expect(placeCard(board, "nope", "a", false)).toBeNull();
+    expect(placeCard(board, "1", "nope", false)).toBeNull();
+  });
+});
 
-    const after = placeCard(sample(), "a", "d", true);
-    expect(after).toMatchObject({ toColumnId: "ready", toIndex: 1 });
-    expect(ids(after!.board, 1)).toEqual(["d", "a"]);
+describe("filters", () => {
+  const sample = card("x", { title: "Fix Login", details: "Cookie expiry", priority: "high", assignee_id: "u1" });
+
+  it("knows when a filter is active", () => {
+    expect(isFiltering(NO_FILTER)).toBe(false);
+    expect(isFiltering({ ...NO_FILTER, text: "  " })).toBe(false);
+    expect(isFiltering({ ...NO_FILTER, text: "a" })).toBe(true);
+    expect(isFiltering({ ...NO_FILTER, priority: "low" })).toBe(true);
+    expect(isFiltering({ ...NO_FILTER, assignee: "none" })).toBe(true);
   });
 
-  it("appends when dropped on another column", () => {
-    const placed = placeCard(sample(), "a", "review", false);
-    expect(placed).toMatchObject({ toColumnId: "review", toIndex: 1 });
-    expect(ids(placed!.board, 3)).toEqual(["e", "a"]);
-    expect(ids(placed!.board, 0)).toEqual(["b", "c"]);
+  it("matches text in the title or details, ignoring case", () => {
+    expect(matchesFilter(sample, { ...NO_FILTER, text: "login" })).toBe(true);
+    expect(matchesFilter(sample, { ...NO_FILTER, text: "COOKIE" })).toBe(true);
+    expect(matchesFilter(sample, { ...NO_FILTER, text: "billing" })).toBe(false);
+  });
+
+  it("matches priority and assignee", () => {
+    expect(matchesFilter(sample, { ...NO_FILTER, priority: "high" })).toBe(true);
+    expect(matchesFilter(sample, { ...NO_FILTER, priority: "low" })).toBe(false);
+    expect(matchesFilter(sample, { ...NO_FILTER, assignee: "u1" })).toBe(true);
+    expect(matchesFilter(sample, { ...NO_FILTER, assignee: "u2" })).toBe(false);
+    expect(matchesFilter(sample, { ...NO_FILTER, assignee: "none" })).toBe(false);
+    expect(matchesFilter(card("y"), { ...NO_FILTER, assignee: "none" })).toBe(true);
+  });
+
+  it("filters every column and keeps the board when no filter is set", () => {
+    expect(filterBoard(board, NO_FILTER)).toBe(board);
+    const next = filterBoard(updateCard(board, "2", { priority: "urgent" }), { ...NO_FILTER, priority: "urgent" });
+    expect(ids(next)).toEqual({ a: ["2"], b: [], c: [] });
+  });
+});
+
+describe("dates", () => {
+  it("classifies due dates against today", () => {
+    expect(dueState("2026-01-01", "2026-01-02")).toBe("overdue");
+    expect(dueState("2026-01-02", "2026-01-02")).toBe("today");
+    expect(dueState("2026-01-03", "2026-01-02")).toBe("upcoming");
+  });
+
+  it("formats today as a calendar day", () => {
+    expect(today()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(dueState(today())).toBe("today");
+  });
+
+  it("formats a due date without shifting time zones", () => {
+    expect(formatDue("2027-01-15")).toBe("Jan 15");
+  });
+});
+
+describe("initials", () => {
+  it("uses the first and last word", () => {
+    expect(initials("Default Admin")).toBe("DA");
+    expect(initials("Mary Jo Lee")).toBe("ML");
+    expect(initials("alex")).toBe("AL");
+    expect(initials("  ")).toBe("?");
   });
 });

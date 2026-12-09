@@ -2,22 +2,23 @@
 
 ## Business Requirements
 
-- An MVP of a Kanban style Project Management application as a web app  
-- The web app should only have 1 board
-- The board has fixed 5 columns that can be renamed  
-- Each card has a title and details only
-- Drag and drop interface to move cards between columns
-- Add a new card to a column; delete an existing card
-- No more functionality: no archive, no search/filter. Keep it simple.
-- The priority is a slick, professional, gorgeous UI/UX with very simple features
-- The app should open with dummy data populated for the single board
+- A project management web app built around Kanban boards
+- Sign-in required. Seeded admin account: username `userid`, password `password`
+- Admins manage users: create, promote/demote, reset password, delete
+- Each user has any number of boards; the owner can share a board with other users (members)
+- Boards start with 5 columns; columns can be added, renamed, reordered, and deleted
+- Cards have a title, details, priority, due date, assignee (a board member), and comments
+- Drag and drop to move cards; search and filter cards by text, priority, and assignee
+- Users can change their display name and password
+- The priority is a slick, professional, gorgeous UI/UX
+- The app opens with dummy data: the admin owns two seeded boards
 
 ## Technical Details
 
 - Implemented as a modern NextJS app, client rendered
 - The NextJS app should be created in a subdirectory `frontend`
 - Persistence through a small FastAPI + SQLite backend in a subdirectory `backend`
-- No user management for the MVP
+- Cookie sessions; passwords hashed with scrypt (Python stdlib)
 - Use popular libraries
 - As simple as possible but with an elegant UI
 
